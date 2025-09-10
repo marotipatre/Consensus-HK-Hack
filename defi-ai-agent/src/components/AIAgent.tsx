@@ -1484,7 +1484,7 @@ export default function AIAgent() {
               {messages.length > 0 && !loading && (
                 <div className="absolute bottom-3 left-4 text-gray-400/70 text-xs flex items-center gap-1">
                   <Sparkles size={12} />
-                  <span>Trix is ready to assist</span>
+                  <span>Algorand Trix is ready to assist</span>
                 </div>
               )}
             </div>
