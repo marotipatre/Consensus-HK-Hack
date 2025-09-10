@@ -1,5 +1,5 @@
 "use server"
-import { FilebaseClient } from "@filebase/client";
+import { FilebaseClient } from "@filebase/client"
 
 const GATEWAY = "ipfs.filebase.io";
 const filebaseClientImage = new FilebaseClient({
@@ -9,7 +9,9 @@ const filebaseClientImage = new FilebaseClient({
 export const uploadImageToIPFS = async (fileBuffer: Buffer | string): Promise<string | null> => {
     try {
 
-        const content = new Blob([fileBuffer]);
+        const content = new Blob([
+            typeof fileBuffer === "string" ? fileBuffer : new Uint8Array(fileBuffer)
+        ]);
         const cid = await filebaseClientImage.storeBlob(content);
 
         const imageUrlOnIPFS = `https://${GATEWAY}/ipfs/${cid}`;

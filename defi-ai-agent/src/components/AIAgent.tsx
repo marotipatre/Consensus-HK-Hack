@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
 import React, { useState, KeyboardEvent } from "react";
+import * as algokit from '@algorandfoundation/algokit-utils';
 
 import {
   accountabstraction,
@@ -53,8 +54,6 @@ export default function AIAgent() {
   const {
     algodClient,
     activeAddress,
-    activeNetwork,
-    setActiveNetwork,
     transactionSigner
   } = useWallet();
 
@@ -65,37 +64,40 @@ export default function AIAgent() {
       if (!activeAddress) {
         throw new Error("[App] No active account");
       }
-      const algorand=algokit.AlgorandClient;
+      const algorand= algokit.AlgorandClient.testNet();
+      algorand.setDefaultSigner(transactionSigner)
       console.log("Connecting to Algorand Testnet...");
 
-      const at = new algosdk.AtomicTransactionComposer();
+    // For fungible toke
+    // total=100_000_000_000,
+    // decimals=2,
+    // unit_name="RP",
+    // asset_name="Royalty Points",
 
-      // Get suggested params
-      const suggestedParams = await algodClient.getTransactionParams().do();
+    // Example values for asset creation; replace with your own logic/UI as needed
 
-   
+    // For NFTs
+    // We need to upload metadata JSON to IPFS and use the resulting URL here
+    
+    const quantity = BigInt(1); // total supply as bigint
+    const dec = 0; // decimals
+    const assetname = "AlgoGG"; // asset name
+    const url = "https://ipfs.io/ipfs/bafkreiaq3gppbixu6xktaahr5b72evbeqqbbr2dt4pb4n4h4ibv27z74cm#arc3"; // asset URL
 
-      // Create asset (ASA) transaction
-      const txn = algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
-        from: activeAddress,
-        suggestedParams,
-        defaultFrozen: false,
-        unitName: "PEPE",       // Token symbol
-        assetName: "Pepe Coin", // Token name
-        manager: activeAddress,
-        reserve: activeAddress,
-        freeze: activeAddress,
-        clawback: activeAddress,
-        total: 1000,
-        decimals: 0,
-      });
+    const assetCreate = await algorand.send.assetCreate({
+      sender: activeAddress,
+      total: quantity,
+      decimals: dec,
+      assetName: assetname,
+      unitName: assetname.substring(0, 3),
+      url: url,
+    });
 
-      console.log(transactionSigner,txn)
+    console.log(assetCreate)
 
-      at.addTransaction({ txn: txn, signer: transactionSigner });
+    const assetId = BigInt(assetCreate.confirmation.assetIndex!)
 
-      const result = await at.execute(algodClient,4);
-      const explorerLink = `https://testnet.explorer.perawallet.app/tx/${result.txIDs}`;
+    const explorerLink = `https://testnet.explorer.perawallet.app/tx/${assetCreate.txIds[0]}`;
       console.log("✅ Token deployed!");
       console.log(`Explorer URL: ${explorerLink}`);
     } catch (err) {
