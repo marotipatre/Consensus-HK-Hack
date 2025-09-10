@@ -2,6 +2,7 @@
 "use server"
 import { uploadImageToIPFS } from '@/lib/filebase';
 import axios from 'axios';
+import { describe } from 'node:test';
 
 interface GenerateImageResponse {
     nftIpfsUrl: string;
@@ -50,14 +51,15 @@ export const generateImage = async (prompt: string): Promise<GenerateImageRespon
 
         // NFT metadata object
         const nftMetadata = {
-            name: "AI-NFT",
+            name: "Algorand AI Generated NFT",
+            description: `An AI-generated NFT created with the prompt: "${prompt}"`,
             image: ipfsUrl,
-            attributes: [
-                {
-                    "trait_type": "Type",
-                    "value": "AI Minted NFT"
-                }
-            ]
+            // attributes: [
+            //     {
+            //         "trait_type": "Type",
+            //         "value": "AI Minted NFT"
+            //     }
+            // ]
         };
 
         // console.log("NFT Metadata:", nftMetadata);

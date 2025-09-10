@@ -25,6 +25,7 @@ import {
   Sparkles,
   User,
   Code2Icon,
+  ArrowRightLeft,
 } from "lucide-react";
 import algosdk from "algosdk";
 import ResponseDisplay from "./ResponseDisplay";
@@ -43,9 +44,11 @@ type TabType =
   | "lend"
   | "trade"
   | "mint"
+  | "mint-token"
   | "cross-chain"
   | "generate"
   | "algorand-helper";
+
 type Chain = "sonic" | "mantle-sepolia" | "core" | "monad";
 
 export default function AIAgent() {
@@ -57,49 +60,94 @@ export default function AIAgent() {
     transactionSigner
   } = useWallet();
 
+  const createFungibleTokens = async (
+    unitName: string,
+    assetName: string,
+    totalSupply: bigint,
+    decimals: number
+  ) => {
+    try {
+      if (!activeAddress) {
+        throw new Error("[App] No active account");
+      }
 
-  const sendTransaction = async () => {
+      const algorand = algokit.AlgorandClient.testNet();
+      algorand.setDefaultSigner(transactionSigner);
+      console.log("Connecting to Algorand Testnet...");
+
+      // Create fungible token (FT)
+      const assetCreate = await algorand.send.assetCreate({
+        sender: activeAddress,
+        total: totalSupply, // e.g. 100_000_000n
+        decimals,           // e.g. 6 for micro-units
+        assetName,          // e.g. "Royalty Points"
+        unitName,           // e.g. "RP"
+        url: "https://your-metadata-or-website.com", // optional metadata URL
+      });
+
+      console.log(assetCreate);
+
+      const assetId = BigInt(assetCreate.confirmation.assetIndex!);
+
+      const explorerLink = `https://testnet.explorer.perawallet.app/tx/${assetCreate.txIds[0]}`;
+      console.log("✅ Fungible token deployed!");
+      console.log(`Explorer URL: ${explorerLink}`);
+
+      return {
+        assetId,
+        explorerLink,
+      };
+    } catch (err) {
+      console.error("❌ Error deploying fungible token:", err);
+      throw err;
+    }
+  };
+
+
+
+  const createNFT = async (url: string, name: string) => {
     try {
 
       if (!activeAddress) {
         throw new Error("[App] No active account");
       }
-      const algorand= algokit.AlgorandClient.testNet();
+      const algorand = algokit.AlgorandClient.testNet();
       algorand.setDefaultSigner(transactionSigner)
       console.log("Connecting to Algorand Testnet...");
 
-    // For fungible toke
-    // total=100_000_000_000,
-    // decimals=2,
-    // unit_name="RP",
-    // asset_name="Royalty Points",
+      // For fungible toke
+      // total=100_000_000_000,
+      // decimals=2,
+      // unit_name="RP",
+      // asset_name="Royalty Points",
 
-    // Example values for asset creation; replace with your own logic/UI as needed
+      // Example values for asset creation; replace with your own logic/UI as needed
 
-    // For NFTs
-    // We need to upload metadata JSON to IPFS and use the resulting URL here
-    
-    const quantity = BigInt(1); // total supply as bigint
-    const dec = 0; // decimals
-    const assetname = "AlgoGG"; // asset name
-    const url = "https://ipfs.io/ipfs/bafkreiaq3gppbixu6xktaahr5b72evbeqqbbr2dt4pb4n4h4ibv27z74cm#arc3"; // asset URL
+      // For NFTs
+      // We need to upload metadata JSON to IPFS and use the resulting URL here
 
-    const assetCreate = await algorand.send.assetCreate({
-      sender: activeAddress,
-      total: quantity,
-      decimals: dec,
-      assetName: assetname,
-      unitName: assetname.substring(0, 3),
-      url: url,
-    });
+      const quantity = BigInt(1); // total supply as bigint
+      const dec = 0; // decimals
+      const assetname = name; // asset name
 
-    console.log(assetCreate)
+      const assetCreate = await algorand.send.assetCreate({
+        sender: activeAddress,
+        total: quantity,
+        decimals: dec,
+        assetName: assetname,
+        unitName: assetname.substring(0, 3),
+        url: url,
+      });
 
-    const assetId = BigInt(assetCreate.confirmation.assetIndex!)
+      console.log(assetCreate)
 
-    const explorerLink = `https://testnet.explorer.perawallet.app/tx/${assetCreate.txIds[0]}`;
+      const assetId = BigInt(assetCreate.confirmation.assetIndex!)
+
+      const explorerLink = `https://testnet.explorer.perawallet.app/tx/${assetCreate.txIds[0]}`;
       console.log("✅ Token deployed!");
       console.log(`Explorer URL: ${explorerLink}`);
+
+      return explorerLink;
     } catch (err) {
       console.error("❌ Error deploying token:", err);
       throw err;
@@ -123,6 +171,13 @@ export default function AIAgent() {
   const [pendingNFT, setPendingNFT] = useState<{ nftIpfsUrl: string } | null>(
     null
   );
+
+  const [pendingFT, setPendingFT] = useState<{
+    unitName?: string
+    assetName?: string
+    totalSupply?: bigint
+    decimals?: number
+  } | null>(null);
 
   async function delay(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -219,7 +274,7 @@ export default function AIAgent() {
 
     if (pendingNFT) {
       if (isConfirmation(currentInput)) {
-        // User confirmed: proceed with minting the NFT
+
         setMessages((prev) => [
           ...prev,
           {
@@ -227,19 +282,17 @@ export default function AIAgent() {
             content: "Awesome! I'm minting your NFT right now. Hang tight...",
           },
         ]);
-        const requestBody = {
-          WALLET_ADDRESS: activeAddress,
-          TOKEN_URI: pendingNFT.nftIpfsUrl,
-          chainId: selectedChain,
-        };
-        const response = await fetch("/api/nft", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(requestBody),
-        });
-        // Clear the pending NFT after minting
+        let txurl = await createNFT(pendingNFT.nftIpfsUrl, "Algorand AI Generated NFT");
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: `🎉 Your NFT has been minted successfully!\n\n- [View Transaction on Explorer](${txurl})`,
+          },
+        ]);
+
         setPendingNFT(null);
-        return response;
+        return;
       } else {
         // No confirmation detected: cancel minting
         setMessages((prev) => [
@@ -265,7 +318,7 @@ export default function AIAgent() {
         },
       ]);
       const tokenUri = await generateImage(formatNftPrompt(currentInput));
-      console.log(tokenUri);
+
       if (tokenUri?.nftIpfsUrl) {
         setPendingNFT({ nftIpfsUrl: tokenUri.nftIpfsUrl });
         setMessages((prev) => [
@@ -290,6 +343,111 @@ export default function AIAgent() {
       return;
     }
   };
+// Step-based token creation conversation
+const handleMintTokenSubmit = async (currentInput: string) => {
+  if (!activeAddress) {
+    setError(
+      "Hey there! It looks like your wallet isn't connected yet. Please connect your wallet so we can mint your token together."
+    );
+    setLoading(false);
+    return;
+  }
+
+  // If we already have pending FT waiting for confirmation
+  if (pendingFT?.unitName && pendingFT?.assetName && pendingFT?.totalSupply && pendingFT?.decimals !== undefined) {
+    if (isConfirmation(currentInput)) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "Awesome! Minting your fungible token now 🚀...",
+        },
+      ]);
+
+      try {
+        const { assetId, explorerLink } = await createFungibleTokens(
+          pendingFT.unitName,
+          pendingFT.assetName,
+          pendingFT.totalSupply,
+          pendingFT.decimals
+        );
+
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: `🎉 Your fungible token has been created!\n\n- **Asset ID:** ${assetId}\n- [View Transaction on Explorer](${explorerLink})`,
+          },
+        ]);
+      } catch (err) {
+        setError("Oops, something went wrong while minting your token.");
+      }
+
+      setPendingFT(null);
+      setLoading(false);
+      return;
+    } else {
+      // User cancels
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "Okay, minting cancelled. If you change your mind, we can try again anytime!",
+        },
+      ]);
+      setPendingFT(null);
+      setLoading(false);
+      return;
+    }
+  }
+
+  // If we are in the middle of asking FT details (collect step by step)
+  if (!pendingFT) {
+    // Step 1: ask unitName
+    setPendingFT({});
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: "Let's create your personalized fungible token 🎨\n\n👉 First, what short symbol should we use (unit name)? Example: `RP` for Royalty Points." },
+    ]);
+    return;
+  } else if (!pendingFT.unitName) {
+    setPendingFT({ ...pendingFT, unitName: currentInput.trim() });
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: "Nice choice! Now, give your token a beautiful full name (asset name). Example: `Royalty Points`" },
+    ]);
+    return;
+  } else if (!pendingFT.assetName) {
+    setPendingFT({ ...pendingFT, assetName: currentInput.trim() });
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: "Great! How many tokens in total supply should we mint? Example: `1000000`" },
+    ]);
+    return;
+  } else if (!pendingFT.totalSupply) {
+    const supply = BigInt(currentInput.trim());
+    setPendingFT({ ...pendingFT, totalSupply: supply });
+    setMessages((prev) => [
+      ...prev,
+      { role: "assistant", content: "Perfect! Lastly, how many decimals should your token have? Example: `6` (common for micro-units)" },
+    ]);
+    return;
+  } else if (pendingFT.decimals === undefined) {
+    const decimals = parseInt(currentInput.trim());
+    setPendingFT({ ...pendingFT, decimals });
+
+    // Ask for final confirmation
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        content: `✅ Awesome! Here's what I gathered:\n\n- Unit Name: ${pendingFT.unitName}\n- Asset Name: ${pendingFT.assetName}\n- Total Supply: ${pendingFT.totalSupply}\n- Decimals: ${decimals}\n\n👉 Do you want me to mint this token now? (yes / no)`,
+      },
+    ]);
+    return;
+  }
+};
+
 
   // Handles the "swap" flow.
   const handleSwapSubmit = async (
@@ -963,9 +1121,12 @@ export default function AIAgent() {
           response = await handleMintSubmit(currentInput);
           if (!response) return; // Early return if mint flow ended early
           break;
+
+        case "mint-token":
+          response = await handleMintTokenSubmit(currentInput);
+          if (!response) return; // Early return if mint flow ended early
+          break;
         case "swap":
-          // The swap function manages its own messaging and state,
-          // so we return early after handling it.
           await handleSwapSubmit(currentInput, setMessages, setSwapState);
           return;
         case "cross-chain":
@@ -1034,7 +1195,7 @@ export default function AIAgent() {
       label: "Coding Helper",
       icon: <Code2Icon size={20} />,
     },
-    // { id: "swap", label: "Swap", icon: <ArrowRightLeft size={20} /> },
+    { id: "mint-token", label: "Tokens", icon: <ArrowRightLeft size={20} /> },
     { id: "lend", label: "Lending", icon: <PiggyBank size={20} /> },
     { id: "trade", label: "Trading", icon: <LineChart size={20} /> },
     // {
@@ -1062,7 +1223,7 @@ export default function AIAgent() {
     ? tabs
     : tabs.filter((tab) => tab.id === "general");
 
-  const chains = [{ id: "monad", label: "Monad Testnet" }];
+
 
   const StarField = () => {
     return (
@@ -1106,7 +1267,6 @@ export default function AIAgent() {
           </h1>
           <div className="transform transition-all duration-300 hover:scale-105 mt-4">
             <Connect />
-            <button className="mt-4 text-white" onClick={sendTransaction}>Mint NFT ON Algorand</button>
           </div>
         </div>
 
@@ -1291,10 +1451,11 @@ export default function AIAgent() {
                               : activeTab === "cross-chain"
                                 ? "e.g., 'Transfer Your Tokens From One Chain to Other Chain'"
                                 : activeTab === "algorand-helper"
-                                  ? "e.g., 'Ask Anything You Want From Monad Ecosystem :  Oracles , RPC's , Contracts etc'"
-                                  : "Ask me anything..."
+                                  ? "e.g., 'Ask Anything You Want From Algorand Ecosystem :  Oracles , RPC's , Contracts etc'"
+                                  : activeTab === "mint-token"
+                                    ? "e.g., 'Mint your personalized tokens in single prompt'" : "Ask me anything..."
                 }
-                className="w-full bg-black/50 border border-gray-500/20 rounded-2xl p-4 pb-12 text-gray-100 placeholder-gray-500/50 focus:ring-2 focus:ring-gray-500/50 focus:border-transparent resize-none h-24 transition-all duration-200 focus:shadow-lg focus:shadow-gray-500/10"
+                className="w-full bg-black/50 border border-gray-500/20 rounded-2xl p-4 pb-12 text-gray-100 placeholder-gray-100/50 focus:ring-2 focus:ring-gray-500/50 focus:border-transparent resize-none h-24 transition-all duration-200 focus:shadow-lg focus:shadow-gray-500/10"
               />
               {error && (
                 <div className="absolute bottom-3 left-4 text-red-400 text-sm">
