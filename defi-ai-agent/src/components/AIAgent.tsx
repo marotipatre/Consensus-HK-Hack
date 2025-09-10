@@ -26,6 +26,7 @@ import {
   User,
   Code2Icon,
   ArrowRightLeft,
+  Blocks,
 } from "lucide-react";
 import algosdk from "algosdk";
 import ResponseDisplay from "./ResponseDisplay";
@@ -343,110 +344,110 @@ export default function AIAgent() {
       return;
     }
   };
-// Step-based token creation conversation
-const handleMintTokenSubmit = async (currentInput: string) => {
-  if (!activeAddress) {
-    setError(
-      "Hey there! It looks like your wallet isn't connected yet. Please connect your wallet so we can mint your token together."
-    );
-    setLoading(false);
-    return;
-  }
+  // Step-based token creation conversation
+  const handleMintTokenSubmit = async (currentInput: string) => {
+    if (!activeAddress) {
+      setError(
+        "Hey there! It looks like your wallet isn't connected yet. Please connect your wallet so we can mint your token together."
+      );
+      setLoading(false);
+      return;
+    }
 
-  // If we already have pending FT waiting for confirmation
-  if (pendingFT?.unitName && pendingFT?.assetName && pendingFT?.totalSupply && pendingFT?.decimals !== undefined) {
-    if (isConfirmation(currentInput)) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "Awesome! Minting your fungible token now 🚀...",
-        },
-      ]);
-
-      try {
-        const { assetId, explorerLink } = await createFungibleTokens(
-          pendingFT.unitName,
-          pendingFT.assetName,
-          pendingFT.totalSupply,
-          pendingFT.decimals
-        );
-
+    // If we already have pending FT waiting for confirmation
+    if (pendingFT?.unitName && pendingFT?.assetName && pendingFT?.totalSupply && pendingFT?.decimals !== undefined) {
+      if (isConfirmation(currentInput)) {
         setMessages((prev) => [
           ...prev,
           {
             role: "assistant",
-            content: `🎉 Your fungible token has been created!\n\n- **Asset ID:** ${assetId}\n- [View Transaction on Explorer](${explorerLink})`,
+            content: "Awesome! Minting your fungible token now 🚀...",
           },
         ]);
-      } catch (err) {
-        setError("Oops, something went wrong while minting your token.");
-      }
 
-      setPendingFT(null);
-      setLoading(false);
+        try {
+          const { assetId, explorerLink } = await createFungibleTokens(
+            pendingFT.unitName,
+            pendingFT.assetName,
+            pendingFT.totalSupply,
+            pendingFT.decimals
+          );
+
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              content: `🎉 Your fungible token has been created!\n\n- **Asset ID:** ${assetId}\n- [View Transaction on Explorer](${explorerLink})`,
+            },
+          ]);
+        } catch (err) {
+          setError("Oops, something went wrong while minting your token.");
+        }
+
+        setPendingFT(null);
+        setLoading(false);
+        return;
+      } else {
+        // User cancels
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: "Okay, minting cancelled. If you change your mind, we can try again anytime!",
+          },
+        ]);
+        setPendingFT(null);
+        setLoading(false);
+        return;
+      }
+    }
+
+    // If we are in the middle of asking FT details (collect step by step)
+    if (!pendingFT) {
+      // Step 1: ask unitName
+      setPendingFT({});
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: "Let's create your personalized fungible token 🎨\n\n👉 First, what short symbol should we use (unit name)? Example: `RP` for Royalty Points." },
+      ]);
       return;
-    } else {
-      // User cancels
+    } else if (!pendingFT.unitName) {
+      setPendingFT({ ...pendingFT, unitName: currentInput.trim() });
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: "Nice choice! Now, give your token a beautiful full name (asset name). Example: `Royalty Points`" },
+      ]);
+      return;
+    } else if (!pendingFT.assetName) {
+      setPendingFT({ ...pendingFT, assetName: currentInput.trim() });
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: "Great! How many tokens in total supply should we mint? Example: `1000000`" },
+      ]);
+      return;
+    } else if (!pendingFT.totalSupply) {
+      const supply = BigInt(currentInput.trim());
+      setPendingFT({ ...pendingFT, totalSupply: supply });
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: "Perfect! Lastly, how many decimals should your token have? Example: `6` (common for micro-units)" },
+      ]);
+      return;
+    } else if (pendingFT.decimals === undefined) {
+      const decimals = parseInt(currentInput.trim());
+      setPendingFT({ ...pendingFT, decimals });
+
+      // Ask for final confirmation
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: "Okay, minting cancelled. If you change your mind, we can try again anytime!",
+          content: `✅ Awesome! Here's what I gathered:\n\n- Unit Name: ${pendingFT.unitName}\n- Asset Name: ${pendingFT.assetName}\n- Total Supply: ${pendingFT.totalSupply}\n- Decimals: ${decimals}\n\n👉 Do you want me to mint this token now? (yes / no)`,
         },
       ]);
-      setPendingFT(null);
-      setLoading(false);
       return;
     }
-  }
-
-  // If we are in the middle of asking FT details (collect step by step)
-  if (!pendingFT) {
-    // Step 1: ask unitName
-    setPendingFT({});
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: "Let's create your personalized fungible token 🎨\n\n👉 First, what short symbol should we use (unit name)? Example: `RP` for Royalty Points." },
-    ]);
-    return;
-  } else if (!pendingFT.unitName) {
-    setPendingFT({ ...pendingFT, unitName: currentInput.trim() });
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: "Nice choice! Now, give your token a beautiful full name (asset name). Example: `Royalty Points`" },
-    ]);
-    return;
-  } else if (!pendingFT.assetName) {
-    setPendingFT({ ...pendingFT, assetName: currentInput.trim() });
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: "Great! How many tokens in total supply should we mint? Example: `1000000`" },
-    ]);
-    return;
-  } else if (!pendingFT.totalSupply) {
-    const supply = BigInt(currentInput.trim());
-    setPendingFT({ ...pendingFT, totalSupply: supply });
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: "Perfect! Lastly, how many decimals should your token have? Example: `6` (common for micro-units)" },
-    ]);
-    return;
-  } else if (pendingFT.decimals === undefined) {
-    const decimals = parseInt(currentInput.trim());
-    setPendingFT({ ...pendingFT, decimals });
-
-    // Ask for final confirmation
-    setMessages((prev) => [
-      ...prev,
-      {
-        role: "assistant",
-        content: `✅ Awesome! Here's what I gathered:\n\n- Unit Name: ${pendingFT.unitName}\n- Asset Name: ${pendingFT.assetName}\n- Total Supply: ${pendingFT.totalSupply}\n- Decimals: ${decimals}\n\n👉 Do you want me to mint this token now? (yes / no)`,
-      },
-    ]);
-    return;
-  }
-};
+  };
 
 
   // Handles the "swap" flow.
@@ -1381,7 +1382,7 @@ const handleMintTokenSubmit = async (currentInput: string) => {
             </div>
           </>
         ) : (
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-gray-500/20 flex-wrap">
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-gray-500/20">
             {messages.map((message, index) => (
               <div
                 key={index}
@@ -1389,40 +1390,57 @@ const handleMintTokenSubmit = async (currentInput: string) => {
                   }`}
               >
                 <div
-                  className={`flex max-w-4xl ${message.role === "assistant"
-                    ? "bg-[#212121] backdrop-blur-sm border border-gray-500/10"
-                    : "bg-indigo-800 text-black backdrop-blur-sm"
-                    } p-5 rounded-2xl ${message.role === "assistant"
-                      ? "rounded-tl-sm"
-                      : "rounded-tr-sm"
-                    } shadow-lg transition-all duration-500 hover:shadow-gray-500/10`}
+                  className={`flex items-start gap-4 max-w-4xl ${message.role === "assistant"
+                      ? "bg-[#212121] backdrop-blur-sm border border-gray-500/10"
+                      : "bg-indigo-400 text-black font-bold"
+                    } p-5 rounded-2xl shadow-lg transition-all duration-500 hover:shadow-gray-500/20`}
                 >
-                  <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center mr-4 flex-shrink-0 ${message.role === "assistant"
-                      ? "bg-gradient-to-r from-indigo-500 to-gray-600"
-                      : "bg-gradient-to-r from-black to-gray-500"
-                      }`}
-                  >
-                    {message.role === "assistant" ? (
-                      <BrainCircuit className="text-gray-400" size={18} />
-                    ) : (
-                      <User className="text-white" size={18} />
-                    )}
-                  </div>
-                  <div className="flex-1 w-full">
+                  {/* Avatar */}
+                  {message.role === "assistant" ? (
+                    <div className="flex-shrink-0">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-500/10">
+                        <img
+                          className="w-10 h-10 rounded-full"
+                          src="https://s2.coinmarketcap.com/static/img/coins/200x200/4030.png"
+                          alt="Assistant"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex-shrink-0">
+                      <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-r from-indigo-700 to-indigo-500 shadow-md">
+                        <Blocks className="text-white" size={20} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Message Content */}
+                  <div className="flex-1">
                     <ResponseDisplay response={message.content} />
                   </div>
                 </div>
               </div>
             ))}
+
+            {/* Loading bubble */}
             {loading && (
-              <div className="flex max-w-5xl mx-auto">
-                <div className="flex w-[50rem]  backdrop-blur-sm   p-5 rounded-2xl rounded-tl-sm">
+              <div className="flex max-w-5xl mx-auto justify-start">
+                <div className="flex items-start gap-4 max-w-4xl bg-[#212121] backdrop-blur-sm border border-gray-500/10 p-5 rounded-2xl rounded-tl-sm shadow-lg">
+                  <div className="flex-shrink-0">
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gray-500/10">
+                      <img
+                        className="w-10 h-10 rounded-full"
+                        src="https://s2.coinmarketcap.com/static/img/coins/200x200/4030.png"
+                        alt="Assistant"
+                      />
+                    </div>
+                  </div>
                   <ResponseDisplay response={null} isLoading={true} />
                 </div>
               </div>
             )}
           </div>
+
         )}
 
         <div className="border-t border-gray-500/10 p-6 bg-black/60 backdrop-blur-xl">
