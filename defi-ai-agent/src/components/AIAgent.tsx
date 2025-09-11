@@ -27,6 +27,7 @@ import {
   Code2Icon,
   ArrowRightLeft,
   Blocks,
+  ChartNoAxesCombined,
 } from "lucide-react";
 import algosdk from "algosdk";
 import ResponseDisplay from "./ResponseDisplay";
@@ -46,6 +47,7 @@ type TabType =
   | "trade"
   | "mint"
   | "mint-token"
+  | "get-quotes"
   | "cross-chain"
   | "generate"
   | "algorand-helper";
@@ -448,6 +450,98 @@ export default function AIAgent() {
       return;
     }
   };
+  const handleGetQuotes = async (currentInput: string) => {
+    if (!activeAddress) {
+      setError(
+        "Hey there! It looks like your wallet isn't connected yet. Please connect your wallet so we can fetch quotes."
+      );
+      setLoading(false);
+      return;
+    }
+  
+    // 🟢 First AI message asking for tickers if no input
+    if (!currentInput || currentInput.trim().length === 0) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content:
+            "👋 Hi! Please give me the tickers for which you want token details (e.g., `btc, eth, sol`).",
+        },
+      ]);
+      setLoading(false);
+      return;
+    }
+  
+    // If user provided tickers
+    if (currentInput.includes(",")) {
+      try {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: "Fetching quotes for your tokens... ⏳" },
+        ]);
+  
+        const tickers = currentInput
+          .split(",")
+          .map((t) => t.trim().toLowerCase())
+          .filter((t) => t.length > 0);
+  
+        // Call API to get details
+        const response = await fetch("/api/quotes", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ tickers }), // send array of tickers
+        });
+  
+        const data = await response.json();
+  
+        if (data.error) {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `❌ Error: ${data.error}` },
+          ]);
+        } else if (data.length === 0) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              content:
+                "⚠️ I couldn’t find any tokens for the tickers you entered. Please check and try again.",
+            },
+          ]);
+        } else {
+          // Build plain text list
+          const listText = data
+            .map(
+              (token: any, index: number) =>
+                `${index + 1}. 1 ${token.symbol.toUpperCase()} - $${Number(
+                  token.price
+                ).toFixed(4)} USDT`
+            )
+            .join("\n");
+  
+          // Push text into messages
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: listText },
+          ]);
+        }
+      } catch (err) {
+        setError("⚠️ Failed to fetch token quotes. Please try again.");
+      }
+  
+      setLoading(false);
+      return;
+    }
+  };
+  
+  
+  
+  
+  
+  
 
 
   // Handles the "swap" flow.
@@ -582,7 +676,7 @@ export default function AIAgent() {
     });
   };
 
-  const handleMonadHelperSubmit = async (
+  const handleAlgorandHelperSubmit = async (
     userInput: string,
     setMessages: (fn: (prev: any[]) => any[]) => void
   ) => {
@@ -1108,8 +1202,7 @@ export default function AIAgent() {
     setLoading(true);
 
     const currentInput = userInput;
-    console.log(currentInput);
-
+   
     // Append the user's message to the conversation and clear input.
     setMessages((prev) => [...prev, { role: "user", content: currentInput }]);
     setUserInput("");
@@ -1125,6 +1218,11 @@ export default function AIAgent() {
 
         case "mint-token":
           response = await handleMintTokenSubmit(currentInput);
+          if (!response) return; // Early return if mint flow ended early
+          break;
+
+        case "get-quotes":
+          response = await handleGetQuotes(currentInput);
           if (!response) return; // Early return if mint flow ended early
           break;
         case "swap":
@@ -1147,7 +1245,7 @@ export default function AIAgent() {
           response = await handleGenerateSubmit(currentInput, setMessages);
           break;
         case "algorand-helper":
-          response = await handleMonadHelperSubmit(currentInput, setMessages);
+          response = await handleAlgorandHelperSubmit(currentInput, setMessages);
           break;
         case "general":
           response = await handleGeneralSubmit(currentInput);
@@ -1199,6 +1297,7 @@ export default function AIAgent() {
     { id: "mint-token", label: "Tokens", icon: <ArrowRightLeft size={20} /> },
     { id: "lend", label: "Lending", icon: <PiggyBank size={20} /> },
     { id: "trade", label: "Trading", icon: <LineChart size={20} /> },
+    { id: "get-quotes", label: "Get Quotes", icon: <ChartNoAxesCombined size={20} /> },
     // {
     //   id: "cross-chain",
     //   label: "Cross Chain",
@@ -1391,8 +1490,8 @@ export default function AIAgent() {
               >
                 <div
                   className={`flex items-start gap-4 max-w-4xl ${message.role === "assistant"
-                      ? "bg-[#212121] backdrop-blur-sm border border-gray-500/10"
-                      : "bg-indigo-400 text-black font-bold"
+                    ? "bg-[#212121] backdrop-blur-sm border border-gray-500/10"
+                    : "bg-indigo-400 text-black font-bold"
                     } p-5 rounded-2xl shadow-lg transition-all duration-500 hover:shadow-gray-500/20`}
                 >
                   {/* Avatar */}
@@ -1471,7 +1570,8 @@ export default function AIAgent() {
                                 : activeTab === "algorand-helper"
                                   ? "e.g., 'Ask Anything You Want From Algorand Ecosystem :  Oracles , RPC's , Contracts etc'"
                                   : activeTab === "mint-token"
-                                    ? "e.g., 'Mint your personalized tokens in single prompt'" : "Ask me anything..."
+                                    ? "e.g., 'Mint your personalized tokens in single prompt'" : activeTab === "get-quotes"
+                                      ? "e.g., 'Get any token quotes by just ticker'" : "Ask me anything..."
                 }
                 className="w-full bg-black/50 border border-gray-500/20 rounded-2xl p-4 pb-12 text-gray-100 placeholder-gray-100/50 focus:ring-2 focus:ring-gray-500/50 focus:border-transparent resize-none h-24 transition-all duration-200 focus:shadow-lg focus:shadow-gray-500/10"
               />
