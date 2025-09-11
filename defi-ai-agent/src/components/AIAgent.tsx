@@ -207,6 +207,7 @@ export default function AIAgent() {
       const receiver = "YH42RFFBOYZYNRXZ3DD2FMWZMU5426HT4PQZRSUOLW242NPXYX32JZUHXQ"; // replace with recipient address
 
       const accountInfo = await algorand.asset.getAccountInformation(activeAddress, assetID);
+      console.log("Asset balance:", accountInfo.balance); // Balance before transfer Use this for checking balance before and after
       if (accountInfo && accountInfo.balance > BigInt(0)) {
         console.log("✅ Asset found in account:", accountInfo);
       } else {
@@ -232,6 +233,8 @@ export default function AIAgent() {
       const algorand = algokit.AlgorandClient.testNet();
       algorand.setDefaultSigner(transactionSigner);
       console.log("Connecting to Algorand Testnet...");
+      const algobalance = await algorand.account.getInformation(activeAddress); // use this for checking balance of algos
+      console.log("✅ Account balance:", algobalance.balance.algos); // Balance before transfer of algos
 
       const algoamount = BigInt(1);
       const receiver = "KJ47QTT3MKRHDCLH35GH3ZS27PTQNFSPVZW7AA5R77YQTWRCATPUSDLIXQ"; // replace with recipient address
