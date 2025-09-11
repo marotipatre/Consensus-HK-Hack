@@ -157,6 +157,103 @@ export default function AIAgent() {
     }
   };
 
+  // Opt-in to an asset (required before receiving an asset)
+  const assetOptIn = async () => {
+  try {
+    if (!activeAddress) {
+      throw new Error("[App] No active account");
+    }
+    const algorand = algokit.AlgorandClient.testNet();
+    algorand.setDefaultSigner(transactionSigner);
+
+    const assetID = BigInt("10458941"); // Hardcoded asset ID (Testnet USDC)
+    await algorand.send.assetOptIn({
+      sender: activeAddress,
+      assetId: assetID,
+    });
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        content: "✅ Opt-in successful for asset ID 10458941!",
+      },
+    ]);
+    console.log("✅ Opt-in successful!");
+  } catch (err) {
+    setMessages((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        content: "❌ Error during asset opt-in.",
+      },
+    ]);
+    console.error("❌ Error during asset opt-in:", err);
+  }
+};
+
+
+  //before transferring any asset opt-in is required to the receiver address
+  const transferasset = async () => {
+    try {
+      if (!activeAddress) {
+        throw new Error("[App] No active account");
+      }
+      const algorand = algokit.AlgorandClient.testNet();
+      algorand.setDefaultSigner(transactionSigner);
+      console.log("Connecting to Algorand Testnet...");
+      const assetID = BigInt("10458941"); // Testnet USDC address replace with your asset ID
+      const amount = BigInt(1000_000); // amount to transfer (example: 1000 units)
+      const receiver = "YH42RFFBOYZYNRXZ3DD2FMWZMU5426HT4PQZRSUOLW242NPXYX32JZUHXQ"; // replace with recipient address
+
+      const accountInfo = await algorand.asset.getAccountInformation(activeAddress, assetID);
+      if (accountInfo && accountInfo.balance > BigInt(0)) {
+        console.log("✅ Asset found in account:", accountInfo);
+      } else {
+        console.log("❌ Asset not found or insufficient balance");
+      }
+      await algorand.send.assetTransfer({
+        sender: activeAddress,
+        assetId: assetID,
+        receiver: receiver,
+        amount: amount,
+      });
+    } catch (err) {
+      console.error("❌ Error deploying token:", err);
+      throw err;
+    }
+  };
+
+  const algopayment = async () => {
+    try {
+      if (!activeAddress) {
+        throw new Error("[App] No active account");
+      }
+      const algorand = algokit.AlgorandClient.testNet();
+      algorand.setDefaultSigner(transactionSigner);
+      console.log("Connecting to Algorand Testnet...");
+
+      const algoamount = BigInt(1);
+      const receiver = "KJ47QTT3MKRHDCLH35GH3ZS27PTQNFSPVZW7AA5R77YQTWRCATPUSDLIXQ"; // replace with recipient address
+
+      await algorand.send.payment({
+        sender: activeAddress,
+        receiver: receiver,
+        amount: algokit.algos(algoamount),
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "✅ Payment sent!",
+        },
+      ]);
+      console.log("✅ Payment sent!");
+    } catch (err) {
+      console.error("❌ Error sending payment:", err);
+      throw err;
+    }
+  };
 
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<
@@ -1294,7 +1391,7 @@ export default function AIAgent() {
       label: "Coding Helper",
       icon: <Code2Icon size={20} />,
     },
-    { id: "mint-token", label: "Tokens", icon: <ArrowRightLeft size={20} /> },
+    { id: "mint-token", label: "Tokens", icon: <ArrowRightLeft size={20} /> ,},
     { id: "lend", label: "Lending", icon: <PiggyBank size={20} /> },
     { id: "trade", label: "Trading", icon: <LineChart size={20} /> },
     { id: "get-quotes", label: "Get Quotes", icon: <ChartNoAxesCombined size={20} /> },
@@ -1439,8 +1536,29 @@ export default function AIAgent() {
                 >
                   {suggestion}
                 </button>
+                
               ))}
             </div>
+              <div className="flex gap-4 mb-6">
+    <button
+      onClick={algopayment}
+      className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl transition-all duration-200"
+    >
+      Send Algo Payment
+    </button>
+    <button
+      onClick={transferasset}
+      className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl transition-all duration-200"
+    >
+      Transfer Asset
+    </button>
+    <button
+      onClick={assetOptIn}
+      className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl transition-all duration-200"
+    >
+      OPT-IN
+    </button>
+  </div>
           </div>
         ) : messages.length === 0 && activeTab === "algorand-helper" ? (
           <>
@@ -1520,6 +1638,8 @@ export default function AIAgent() {
                 </div>
               </div>
             ))}
+
+            
 
             {/* Loading bubble */}
             {loading && (
